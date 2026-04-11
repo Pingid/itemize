@@ -13,7 +13,7 @@ where
     }
 }
 
-impl<T, Target, const N: usize> IntoItems<Target> for [T; N]
+impl<T, Target> IntoItems<Target> for Option<T>
 where
     T: IntoItems<Target>,
 {
@@ -22,7 +22,7 @@ where
     }
 }
 
-impl<T, Target> IntoItems<Target> for Option<T>
+impl<T, Target, const N: usize> IntoItems<Target> for [T; N]
 where
     T: IntoItems<Target>,
 {

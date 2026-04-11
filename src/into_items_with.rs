@@ -4,7 +4,7 @@ pub trait IntoItemsWith<Item, Ctx> {
     fn into_items_with(self, ctx: &Ctx) -> impl Iterator<Item = Item>;
 }
 
-impl<T, Target, Ctx> IntoItemsWith<Target, Ctx> for Vec<T>
+impl<T, Target, Ctx> IntoItemsWith<Target, Ctx> for Option<T>
 where
     T: IntoItemsWith<Target, Ctx>,
 {
@@ -14,15 +14,6 @@ where
 }
 
 impl<T, Target, Ctx, const N: usize> IntoItemsWith<Target, Ctx> for [T; N]
-where
-    T: IntoItemsWith<Target, Ctx>,
-{
-    fn into_items_with(self, ctx: &Ctx) -> impl Iterator<Item = Target> {
-        self.into_iter().flat_map(|item| item.into_items_with(ctx))
-    }
-}
-
-impl<T, Target, Ctx> IntoItemsWith<Target, Ctx> for Option<T>
 where
     T: IntoItemsWith<Target, Ctx>,
 {
@@ -49,7 +40,21 @@ where
     }
 }
 
-macro_rules! impl_tuple_with {
+macro_rules! impl_collection {
+    (() $collection:ty) => {
+        impl<T, Target, Ctx> IntoItemsWith<Target, Ctx> for $collection
+        where
+            T: IntoItemsWith<Target, Ctx>,
+        {
+            fn into_items_with(self, ctx: &Ctx) -> impl Iterator<Item = Target> {
+                self.into_iter().flat_map(|item| item.into_items_with(ctx))
+            }
+        }
+    };
+}
+macros::impl_with_collections!(impl_collection!());
+
+macro_rules! impl_tuple {
     (() [$($name:ident : $idx:tt),+ ]) => {
         impl<Target, Ctx, $($name),+> IntoItemsWith<Target, Ctx> for ($($name,)+)
         where
@@ -62,4 +67,4 @@ macro_rules! impl_tuple_with {
         }
     };
 }
-macros::impl_with_tuples!(impl_tuple_with!());
+macros::impl_with_tuples!(impl_tuple!());
