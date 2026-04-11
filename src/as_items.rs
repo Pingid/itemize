@@ -14,7 +14,7 @@ where
     where
         Target: 'a,
     {
-        std::iter::once(self.as_ref())
+        core::iter::once(self.as_ref())
     }
 }
 
@@ -134,7 +134,7 @@ macro_rules! impl_as_items {
             where
                 $t: '__a,
             {
-                std::iter::once(self)
+                core::iter::once(self)
             }
         }
         $( $crate::impl_as_items!($($rest)*); )?
@@ -145,7 +145,7 @@ macro_rules! impl_as_items {
             where
                 $t: '__a,
             {
-                std::iter::once(self)
+                core::iter::once(self)
             }
         }
         $( $crate::impl_as_items!($($rest)*); )?

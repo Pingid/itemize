@@ -70,7 +70,7 @@ macro_rules! impl_tuple {
             $($name: IntoItemsWith<Target, Ctx>,)+
         {
             fn into_items_with(self, ctx: &Ctx) -> impl Iterator<Item = Target> {
-                std::iter::empty()
+                core::iter::empty()
                     $(.chain(self.$idx.into_items_with(ctx)))+
             }
         }
@@ -83,7 +83,7 @@ macro_rules! impl_into_items_with {
     ( [$($gen:tt)*] $t:ty $(, $($rest:tt)*)? ) => {
         impl<$($gen)*, Ctx> $crate::IntoItemsWith<$t, Ctx> for $t {
             fn into_items_with(self, _ctx: &Ctx) -> impl Iterator<Item = $t> {
-                std::iter::once(self)
+                core::iter::once(self)
             }
         }
         $( $crate::impl_into_items_with!($($rest)*); )?
@@ -91,7 +91,7 @@ macro_rules! impl_into_items_with {
     ( $t:ty $(, $($rest:tt)*)? ) => {
         impl<Ctx> $crate::IntoItemsWith<$t, Ctx> for $t {
             fn into_items_with(self, _ctx: &Ctx) -> impl Iterator<Item = $t> {
-                std::iter::once(self)
+                core::iter::once(self)
             }
         }
         $( $crate::impl_into_items_with!($($rest)*); )?

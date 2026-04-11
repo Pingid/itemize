@@ -9,7 +9,7 @@ where
     T: single::SingleItem + Into<Target>,
 {
     fn into_items_into(self) -> impl ExactSizeIterator<Item = Target> {
-        std::iter::once(self.into())
+        core::iter::once(self.into())
     }
 }
 
@@ -95,7 +95,7 @@ macro_rules! impl_into_items_into {
             $t: Into<Target>
         {
             fn into_items_into(self) -> impl ExactSizeIterator<Item = Target> {
-                std::iter::once(self.into())
+                core::iter::once(self.into())
             }
         }
         $( $crate::impl_into_items_into!($($rest)*); )?
@@ -106,7 +106,7 @@ macro_rules! impl_into_items_into {
             $t: Into<Target>
         {
             fn into_items_into(self) -> impl ExactSizeIterator<Item = Target> {
-                std::iter::once(self.into())
+                core::iter::once(self.into())
             }
         }
         $( $crate::impl_into_items_into!($($rest)*); )?

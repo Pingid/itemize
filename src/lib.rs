@@ -1,3 +1,6 @@
+#![no_std]
+extern crate alloc;
+
 mod as_items;
 mod into_items;
 mod into_items_into;
@@ -15,10 +18,18 @@ pub use item_count::ItemCount;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::{
+        fmt::Display,
+        format,
+        string::{String, ToString},
+        vec,
+        vec::Vec,
+    };
 
+    #[allow(dead_code)]
     struct Item(String);
 
-    impl<T: std::fmt::Display> From<T> for Item {
+    impl<T: Display> From<T> for Item {
         fn from(value: T) -> Self {
             Item(value.to_string())
         }
@@ -30,7 +41,7 @@ mod tests {
 
         // Singles
         accepts("literal");
-        accepts(String::from("owned"));
+        accepts(alloc::string::String::from("owned"));
 
         // Flat collections
         accepts(vec!["a", "b"]);
@@ -55,7 +66,7 @@ mod tests {
 
         impl IntoItemsInto<Item> for IntoItem {
             fn into_items_into(self) -> impl ExactSizeIterator<Item = Item> {
-                std::iter::once(self.into())
+                core::iter::once(self.into())
             }
         }
 
@@ -114,7 +125,7 @@ mod tests {
 
         impl IntoItemsWith<String, Prefix> for &str {
             fn into_items_with(self, ctx: &Prefix) -> impl Iterator<Item = String> {
-                std::iter::once(format!("{}{}", ctx.0, self))
+                core::iter::once(format!("{}{}", ctx.0, self))
             }
         }
 
@@ -149,7 +160,7 @@ mod tests {
         impl<'a> IntoItemsWith<User<'a>, Db<'a>> for UserId {
             fn into_items_with(self, ctx: &Db<'a>) -> impl Iterator<Item = User<'a>> {
                 let name = ctx.0.iter().find(|(id, _)| *id == self.0).unwrap().1;
-                std::iter::once(User(name))
+                core::iter::once(User(name))
             }
         }
 
@@ -184,6 +195,7 @@ mod tests {
 
     #[test]
     fn as_items_custom_type() {
+        #[allow(dead_code)]
         struct Field<'a>(&'a str);
 
         impl_as_items!(['b] Field<'b>);

@@ -9,7 +9,7 @@ where
     T: single::SingleItem + Into<Target>,
 {
     fn into_items(self) -> impl Iterator<Item = Target> {
-        std::iter::once(self.into())
+        core::iter::once(self.into())
     }
 }
 
@@ -79,7 +79,7 @@ macro_rules! impl_tuple {
             $($name: IntoItems<Target>,)+ // <-- The Recursive Bound
         {
             fn into_items(self) -> impl Iterator<Item = Target> {
-                std::iter::empty()
+                core::iter::empty()
                     $(.chain(self.$idx.into_items()))+
             }
         }
@@ -92,7 +92,7 @@ macro_rules! impl_into_items {
     ( [$($gen:tt)*] $t:ty $(, $($rest:tt)*)? ) => {
         impl<$($gen)*> $crate::IntoItems<$t> for $t {
             fn into_items(self) -> impl Iterator<Item = $t> {
-                std::iter::once(self)
+                core::iter::once(self)
             }
         }
         $( $crate::impl_into_items!($($rest)*); )?
@@ -100,7 +100,7 @@ macro_rules! impl_into_items {
     ( $t:ty $(, $($rest:tt)*)? ) => {
         impl $crate::IntoItems<$t> for $t {
             fn into_items(self) -> impl Iterator<Item = $t> {
-                std::iter::once(self)
+                core::iter::once(self)
             }
         }
         $( $crate::impl_into_items!($($rest)*); )?

@@ -19,12 +19,11 @@ pub(crate) use impl_with_tuples;
 
 macro_rules! impl_with_collections {
     ($callback:ident ! ($($args:tt)*)) => {
-        $callback!(($($args)*) Vec<T>);
-        $callback!(($($args)*) std::collections::VecDeque<T>);
-        $callback!(($($args)*) std::collections::BTreeSet<T>);
-        $callback!(($($args)*) std::collections::LinkedList<T>);
-        $callback!(($($args)*) std::collections::HashSet<T>);
-        $callback!(($($args)*) std::collections::BinaryHeap<T>);
+        $callback!(($($args)*) alloc::vec::Vec<T>);
+        $callback!(($($args)*) alloc::collections::VecDeque<T>);
+        $callback!(($($args)*) alloc::collections::BTreeSet<T>);
+        $callback!(($($args)*) alloc::collections::LinkedList<T>);
+        $callback!(($($args)*) alloc::collections::BinaryHeap<T>);
     };
 }
 
