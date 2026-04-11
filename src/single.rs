@@ -1,0 +1,19 @@
+mod private {
+    pub trait Sealed {}
+}
+
+pub trait SingleItem: private::Sealed {}
+
+macro_rules! impl_single_item {
+    ($($t:ty),+ $(,)?) => {$(
+        impl private::Sealed for $t {}
+        impl SingleItem for $t {}
+    )+};
+}
+
+impl_single_item!(
+    String, i32, f32, f64, bool, char, usize, isize, u8, i8, u16, i16, u32, u64, i64, u128, i128
+);
+
+impl<'a> private::Sealed for &'a str {}
+impl<'a> SingleItem for &'a str {}
