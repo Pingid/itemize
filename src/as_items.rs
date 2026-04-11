@@ -1,5 +1,19 @@
-use crate::{macros, single};
+use crate::{item, macros};
 
+/// Iterate over references to items (`&Item`) without consuming the input.
+///
+/// Like [`ToItems`](crate::ToItems) but borrows instead of consuming.
+/// Implemented for single values, `Option`, `Result`, arrays, slices,
+/// standard collections, and tuples up to 12 elements. Composes
+/// recursively to flatten nested structures.
+///
+/// ```
+/// use itemize::AsItems;
+///
+/// let data = ("hello", vec!["world"]);
+/// let items: Vec<&str> = data.as_items().collect();
+/// assert_eq!(items, ["hello", "world"]);
+/// ```
 pub trait AsItems<Item: ?Sized> {
     fn as_items<'a>(&'a self) -> impl Iterator<Item = &'a Item>
     where
@@ -8,7 +22,7 @@ pub trait AsItems<Item: ?Sized> {
 
 impl<T, Target: ?Sized> AsItems<Target> for T
 where
-    T: single::SingleItem + AsRef<Target>,
+    T: item::SingleItem + AsRef<Target>,
 {
     fn as_items<'a>(&'a self) -> impl Iterator<Item = &'a Target>
     where
@@ -66,7 +80,7 @@ where
     }
 }
 
-impl<'b, T, Target: ?Sized> AsItems<Target> for &'b [T]
+impl<T, Target: ?Sized> AsItems<Target> for &[T]
 where
     T: AsItems<Target>,
 {
@@ -78,7 +92,7 @@ where
     }
 }
 
-impl<'b, T, Target: ?Sized, const N: usize> AsItems<Target> for &'b [T; N]
+impl<T, Target: ?Sized, const N: usize> AsItems<Target> for &[T; N]
 where
     T: AsItems<Target>,
 {
@@ -91,7 +105,7 @@ where
 }
 
 macro_rules! impl_collection {
-    (() $collection:ty) => {
+    ($collection:ty) => {
         impl<T, Target: ?Sized> AsItems<Target> for $collection
         where
             T: AsItems<Target>,
@@ -105,10 +119,10 @@ macro_rules! impl_collection {
         }
     };
 }
-macros::impl_with_collections!(impl_collection!());
+macros::impl_with_collections!(impl_collection);
 
 macro_rules! impl_tuple {
-    (() [$first_name:ident : $first_idx:tt $(, $name:ident : $idx:tt)* ]) => {
+    ([$first_name:ident : $first_idx:tt $(, $name:ident : $idx:tt)* ]) => {
         impl<Target: ?Sized, $first_name, $($name),*> AsItems<Target> for ($first_name, $($name,)*)
         where
             $first_name: AsItems<Target>,
@@ -124,31 +138,4 @@ macro_rules! impl_tuple {
         }
     };
 }
-macros::impl_with_tuples!(impl_tuple!());
-
-#[macro_export]
-macro_rules! impl_as_items {
-    ( [$($gen:tt)*] $t:ty $(, $($rest:tt)*)? ) => {
-        impl<$($gen)*> $crate::AsItems<$t> for $t {
-            fn as_items<'__a>(&'__a self) -> impl Iterator<Item = &'__a $t>
-            where
-                $t: '__a,
-            {
-                core::iter::once(self)
-            }
-        }
-        $( $crate::impl_as_items!($($rest)*); )?
-    };
-    ( $t:ty $(, $($rest:tt)*)? ) => {
-        impl $crate::AsItems<$t> for $t {
-            fn as_items<'__a>(&'__a self) -> impl Iterator<Item = &'__a $t>
-            where
-                $t: '__a,
-            {
-                core::iter::once(self)
-            }
-        }
-        $( $crate::impl_as_items!($($rest)*); )?
-    };
-    () => {};
-}
+macros::impl_with_tuples!(impl_tuple);

@@ -1,19 +1,20 @@
+#![doc = include_str!("../README.md")]
 #![no_std]
 extern crate alloc;
 
 mod as_items;
 mod into_items;
-mod into_items_into;
-mod into_items_with;
+mod item;
 mod item_count;
 mod macros;
-mod single;
+mod to_items;
+mod to_items_with;
 
 pub use as_items::AsItems;
 pub use into_items::IntoItems;
-pub use into_items_into::IntoItemsInto;
-pub use into_items_with::IntoItemsWith;
 pub use item_count::ItemCount;
+pub use to_items::ToItems;
+pub use to_items_with::ToItemsWith;
 
 #[cfg(test)]
 mod tests {
@@ -36,8 +37,8 @@ mod tests {
     }
 
     #[test]
-    fn into_items() {
-        fn accepts(_: impl IntoItems<Item>) {}
+    fn to_items() {
+        fn accepts(_: impl ToItems<Item>) {}
 
         // Singles
         accepts("literal");
@@ -55,7 +56,7 @@ mod tests {
     }
 
     #[test]
-    fn into_items_into() {
+    fn into_items() {
         struct IntoItem(String);
 
         impl From<IntoItem> for Item {
@@ -64,13 +65,13 @@ mod tests {
             }
         }
 
-        impl IntoItemsInto<Item> for IntoItem {
-            fn into_items_into(self) -> impl ExactSizeIterator<Item = Item> {
+        impl IntoItems<Item> for IntoItem {
+            fn into_items(self) -> impl Iterator<Item = Item> {
                 core::iter::once(self.into())
             }
         }
 
-        fn accepts(_: impl IntoItemsInto<Item>) {}
+        fn accepts(_: impl IntoItems<Item>) {}
 
         // Into
         accepts((IntoItem("owned".into()),));
@@ -120,16 +121,16 @@ mod tests {
     }
 
     #[test]
-    fn into_items_with() {
+    fn to_items_with() {
         struct Prefix(String);
 
-        impl IntoItemsWith<String, Prefix> for &str {
-            fn into_items_with(self, ctx: &Prefix) -> impl Iterator<Item = String> {
+        impl ToItemsWith<String, Prefix> for &str {
+            fn to_items_with(self, ctx: &Prefix) -> impl Iterator<Item = String> {
                 core::iter::once(format!("{}{}", ctx.0, self))
             }
         }
 
-        fn accepts(_: impl IntoItemsWith<String, Prefix>) {}
+        fn accepts(_: impl ToItemsWith<String, Prefix>) {}
 
         let ctx = Prefix("tag:".into());
 
@@ -147,18 +148,18 @@ mod tests {
         accepts(Some(vec!["a", "b"]));
 
         // Verify values
-        let items: Vec<_> = ("x", vec!["y", "z"]).into_items_with(&ctx).collect();
+        let items: Vec<_> = ("x", vec!["y", "z"]).to_items_with(&ctx).collect();
         assert_eq!(items, ["tag:x", "tag:y", "tag:z"]);
     }
 
     #[test]
-    fn into_items_with_custom_type() {
+    fn to_items_with_custom_type() {
         struct Db<'a>(Vec<(u32, &'a str)>);
         struct UserId(u32);
         struct User<'a>(&'a str);
 
-        impl<'a> IntoItemsWith<User<'a>, Db<'a>> for UserId {
-            fn into_items_with(self, ctx: &Db<'a>) -> impl Iterator<Item = User<'a>> {
+        impl<'a> ToItemsWith<User<'a>, Db<'a>> for UserId {
+            fn to_items_with(self, ctx: &Db<'a>) -> impl Iterator<Item = User<'a>> {
                 let name = ctx.0.iter().find(|(id, _)| *id == self.0).unwrap().1;
                 core::iter::once(User(name))
             }
@@ -166,7 +167,7 @@ mod tests {
 
         let db = Db(vec![(1, "Alice"), (2, "Bob"), (3, "Eve")]);
         let names: Vec<_> = (UserId(1), vec![UserId(3), UserId(2)])
-            .into_items_with(&db)
+            .to_items_with(&db)
             .map(|u| u.0)
             .collect();
         assert_eq!(names, ["Alice", "Eve", "Bob"]);
@@ -198,7 +199,7 @@ mod tests {
         #[allow(dead_code)]
         struct Field<'a>(&'a str);
 
-        impl_as_items!(['b] Field<'b>);
+        impl_items!(AsItems for ['b] Field<'b>);
 
         fn accepts<'a>(_: &impl AsItems<Field<'a>>) {}
 

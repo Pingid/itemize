@@ -1,160 +1,214 @@
 # itemize
 
+`itemize` provides a suite of traits that allow you to treat a vast range of types—from single values to deeply nested, heterogeneous collections—uniformly as iterators.
+
+It is designed to help you build **highly ergonomic function APIs**, particularly when constructing tree-like data structures, documents, or ASTs where users frequently mix single items, optional items, and lists of items.
+
+Supports `#[no_std]` (requires `alloc`).
+
 [![CI](https://github.com/Pingid/itemize/workflows/CI/badge.svg)](https://github.com/Pingid/itemize/actions/workflows/ci.yml)
 [![Crates.io](https://img.shields.io/crates/v/itemize.svg)](https://crates.io/crates/itemize)
 [![Documentation](https://docs.rs/itemize/badge.svg)](https://docs.rs/itemize)
 [![License](https://img.shields.io/crates/l/itemize.svg)](https://github.com/Pingid/itemize#license)
 
-Write APIs that accept single values, tuples, or collections—then work with a predictable iterator inside your function.
+---
 
-## Install
+## Quick Start
 
-```bash
-cargo add itemize
-```
-
-Or add to your `Cargo.toml`:
-
-```toml
-[dependencies]
-itemize = "0.1"
-```
-
-## Traits
-
-- `IntoItems<T>` / `TryIntoItems<T, E>` – flatten inputs into `Iterator<Item = T>` (or `Result<T, E>`)
-- `IntoRows<T>` / `TryIntoRows<T, E>` – flatten 2D inputs into nested iterators
-
-### Trait bounds
-
-- `IntoItems<T>` implementations expect `T: From<Source>` for every declared source type.
-- `TryIntoItems<T, E>` implementations expect `T: TryFrom<Source, Error = SourceErr>` with `SourceErr: Into<E>`.
-
-## Derive Macros
-
-Generate trait implementations with derive macros and the `#[items_from(...)]` attribute:
-
-- `types(...)` – types to accept (e.g., `String`, `&'a str`, `usize`)
-- `tuples(n)` – support tuples up to size n
-- `collections(vec, slice, array)` – which collection types to support
-- `error_type(Type)` – lock `TryInto*` impls to a specific error type
-
-## Examples
-
-### `TryIntoItems` parsing
+By using [`ToItems`], your function can accept almost anything seamlessly.
 
 ```rust
-use itemize::TryIntoItems;
+use itemize::ToItems;
 
-#[derive(Debug)]
-struct ParseError(String);
-
-impl From<std::num::ParseIntError> for ParseError {
-    fn from(e: std::num::ParseIntError) -> Self {
-        ParseError(e.to_string())
+fn process_items<'a>(items: impl ToItems<&'a str>) {
+    for item in items.to_items() {
+        println!("- {item}");
     }
 }
 
-#[derive(TryIntoItems)]
-#[items_from(
-    types(String, &'a str, i64),
-    tuples(3),
-    collections(vec, slice, array),
-    error_type(ParseError)
-)]
-struct Int(i64);
+// Single items
+process_items("apple");
+process_items(Some("cherry"));
+process_items(Ok::<_, ()>("kiwi"));
 
-impl TryFrom<&str> for Int {
-    type Error = std::num::ParseIntError;
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
-        s.parse::<i64>().map(Int)
-    }
-}
+// Standard collections
+process_items(vec!["apple", "banana"]);
+process_items(["apple", "banana"]);
 
-impl TryFrom<String> for Int {
-    type Error = std::num::ParseIntError;
-    fn try_from(s: String) -> Result<Self, Self::Error> {
-        s.parse::<i64>().map(Int)
-    }
-}
-
-impl TryFrom<i64> for Int {
-    type Error = std::num::ParseIntError;
-    fn try_from(n: i64) -> Result<Self, Self::Error> {
-        Ok(Int(n))
-    }
-}
-
-fn parse_ints(input: impl TryIntoItems<Int, ParseError>) -> Result<Vec<Int>, ParseError> {
-    input.try_into_items().collect()
-}
-
-fn main() -> Result<(), ParseError> {
-    let _ = parse_ints("42")?;
-    let _ = parse_ints(("1", "2".to_string(), 3))?;
-    let _ = parse_ints(["10", "20", "30"])?;
-    let _ = parse_ints(vec!["100", "200"])?;
-    Ok(())
-}
+// Nested, heterogeneous tuples
+process_items((
+    "apple",
+    vec!["banana", "cherry"],
+    Some("date"),
+    ["elderberry", "fig"]
+));
 ```
 
-### Minimal `IntoItems`
+## Core Traits
+
+`itemize` splits its functionality into specific traits depending on your borrowing, mapping, and counting needs:
+
+### [`ToItems<T>`]
+
+Consumes the input to yield items of type `T`.
+
+### [`IntoItems<T>`]
+
+Automatically calls `.into()` on the inner elements before yielding them.
 
 ```rust
 use itemize::IntoItems;
 
-#[derive(Debug, IntoItems)]
-#[items_from(types(u32), tuples(2), collections(vec, array))]
-struct Count(u32);
+enum Ast {
+    String(String),
+    Int(isize),
+    Null
+}
 
-impl From<u32> for Count {
-    fn from(value: u32) -> Self {
-        Count(value)
+impl From<isize> for Ast {
+    fn from(value: isize) -> Self {
+        Ast::Int(value)
     }
 }
 
-fn collect_counts(input: impl IntoItems<Count>) -> Vec<u32> {
-    input.into_items().map(|Count(n)| n).collect()
+impl From<&str> for Ast {
+    fn from(value: &str) -> Self {
+        Ast::String(value.to_string())
+    }
 }
 
-fn main() {
-    let single = collect_counts(5);
-    let mixed = collect_counts((vec![1, 2], [3, 4]));
-    assert_eq!(single, vec![5]);
-    assert_eq!(mixed, vec![1, 2, 3, 4]);
+fn resolve(items: impl IntoItems<Ast>) -> Vec<Ast> {
+    items.into_items().collect()
 }
+
+// Automatically converts both the integer and the string slice into `Ast` nodes.
+resolve((10, "foo", Ast::Null));
 ```
 
-### Mixed-source `IntoRows`
+### [`AsItems<T>`]
+
+Iterates over _references_ to items (`&T`) without consuming the underlying collections.
 
 ```rust
-use itemize::IntoRows;
+use itemize::AsItems;
 
-#[derive(Debug, IntoRows)]
-#[items_from(types(&'a str), tuples(2), collections(vec, array))]
-struct Cell<'a>(&'a str);
-
-impl<'a> From<&'a str> for Cell<'a> {
-    fn from(value: &'a str) -> Self {
-        Cell(value)
+fn analyze(items: &impl AsItems<str>) {
+    for item in items.as_items() {
+        // item is &'a str
     }
 }
 
-fn collect_rows<'a>(input: impl IntoRows<Cell<'a>>) -> Vec<Vec<&'a str>> {
-    input
-        .into_rows()
-        .map(|row| row.map(|Cell(value)| value).collect())
-        .collect()
-}
-
-fn main() {
-    let grid = collect_rows((vec!["a", "b"], ["c", "d", "e"]));
-    assert_eq!(grid, vec![vec!["a", "b"], vec!["c", "d", "e"]]);
-}
+let data = ("title", vec!["subtitle_1", "subtitle_2"]);
+analyze(&data);
 ```
 
-The tuple combines a `Vec` and an array, and `IntoRows` turns it into a `Vec<Vec<&str>>` with one row per source.
+### [`ToItemsWith<T, Ctx>`]
 
-## License
+Allows items to be resolved or transformed using an external context block. This is useful in ASTs or database-like structures where an ID needs to be mapped to a concrete value during iteration, or when inputs need to be resolved through an allocator.
 
-MIT © [Dan Beaven](https://github.com/Pingid)
+```rust
+use itemize::ToItemsWith;
+
+#[derive(Debug)]
+enum Ast<'a> {
+    Ident(&'a str),
+    Literal(i32),
+}
+
+struct Arena {}
+impl Arena {
+    fn alloc<'a>(&'a self, s: &str) -> &'a str {
+        Box::leak(s.to_string().into_boxed_str())
+    }
+}
+
+impl<'a> ToItemsWith<Ast<'a>, &'a Arena> for &str {
+    fn to_items_with(self, ctx: &&'a Arena) -> impl Iterator<Item = Ast<'a>> {
+        core::iter::once(Ast::Ident((*ctx).alloc(self)))
+    }
+}
+
+impl<'a> ToItemsWith<Ast<'a>, &'a Arena> for i32 {
+    fn to_items_with(self, _: &&'a Arena) -> impl Iterator<Item = Ast<'a>> {
+        core::iter::once(Ast::Literal(self))
+    }
+}
+
+fn resolve<'a>(ctx: &'a Arena, items: impl ToItemsWith<Ast<'a>, &'a Arena>) {
+    for ast in items.to_items_with(&ctx) {
+        //
+    }
+}
+
+
+let ctx = Arena {};
+resolve(&ctx, (1, "a", vec![2, 3]));
+resolve(&ctx, ["b", "c"]);
+
+```
+
+### [`ItemCount`]
+
+Before iterating, you might need to pre-allocate space. `ItemCount` traverses the exact same nested structures to give you the total number of underlying items.
+
+```rust
+use itemize::ItemCount;
+
+let tree = ("a", vec!["b", "c"], Some("d"), None::<&str>);
+assert_eq!(tree.item_count(), 4);
+```
+
+---
+
+## Supporting Custom Types
+
+Because this library relies on deep, recursive trait resolution (e.g., automatically flattening `Vec<Option<T>>`), it uses blanket implementations under the hood.
+
+Due to Rust's **Orphan Rule** and **Coherence constraints**, exposing a blanket trait (like `impl<T> AsItems for T`) prevents downstream users from safely implementing the trait for references of their own types.
+
+To solve this safely while keeping the API ergonomic, this library uses a **discrete implementation strategy** via macros. Instead of fighting the trait solver, you can explicitly opt your domain types (like AST nodes or custom wrappers) into the flattening engine.
+
+### Using the Macros
+
+You can use the [`impl_items!`] macro to generate the exact implementations your types need, completely avoiding generic overlap.
+
+```rust
+use itemize::{impl_items, ToItems};
+
+struct Ident<'a>(&'a str);
+struct Literal(i32);
+
+// Note: Use square brackets for lifetimes/generics, e.g., ['a] Type<'a>
+impl_items!(ToItems for Literal, ['a] Ident<'a>);
+
+for item in Literal(5).to_items() {}
+
+let mixed_data = (Some(Ident("Alice")), vec![Ident("Bob"), Ident("Charlie")]);
+for item in mixed_data.to_items() {}
+
+```
+
+Omitting the trait name implements **all** `itemize` traits for the specified types:
+
+```rust,ignore
+impl_items!(
+    Literal,
+    ['a] Ident<'a>
+);
+```
+
+### Manual Implementation
+
+You can also avoid the macro and implement the traits yourself. This is the exact equivalent to `impl_items!(ToItems for Literal)`:
+
+```rust
+use itemize::ToItems;
+
+struct Literal(i32);
+
+impl ToItems<Literal> for Literal {
+    fn to_items(self) -> impl Iterator<Item = Literal> {
+        core::iter::once(self)
+    }
+}
+```

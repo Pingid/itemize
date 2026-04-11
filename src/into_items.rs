@@ -1,12 +1,26 @@
-use crate::{macros, single};
+use crate::{item, macros};
 
+/// Consume the input, convert each element via [`Into`], and return an
+/// [`Iterator`] of `Item`.
+///
+/// Unlike [`ToItems`](crate::ToItems), this trait does not flatten nested
+/// collections. Instead, it converts flat structures (single values,
+/// `Option`, `Result`, arrays, slices, collections, and tuples up to 12
+/// elements) where each element implements `Into<Item>`.
+///
+/// ```
+/// use itemize::IntoItems;
+///
+/// let items: Vec<String> = ("a", "b").into_items().collect();
+/// assert_eq!(items, ["a", "b"]);
+/// ```
 pub trait IntoItems<Item> {
     fn into_items(self) -> impl Iterator<Item = Item>;
 }
 
 impl<T, Target> IntoItems<Target> for T
 where
-    T: single::SingleItem + Into<Target>,
+    T: item::SingleItem + Into<Target>,
 {
     fn into_items(self) -> impl Iterator<Item = Target> {
         core::iter::once(self.into())
@@ -15,95 +29,74 @@ where
 
 impl<T, Target> IntoItems<Target> for Option<T>
 where
-    T: IntoItems<Target>,
+    T: Into<Target>,
 {
     fn into_items(self) -> impl Iterator<Item = Target> {
-        self.into_iter().flat_map(|item| item.into_items())
+        self.map(Into::into).into_iter()
     }
 }
 
 impl<T, E, Target> IntoItems<Target> for Result<T, E>
 where
-    T: IntoItems<Target>,
+    T: Into<Target>,
 {
     fn into_items(self) -> impl Iterator<Item = Target> {
-        self.into_iter().flat_map(|item| item.into_items())
+        self.map(Into::into).into_iter()
     }
 }
 
 impl<T, Target, const N: usize> IntoItems<Target> for [T; N]
 where
-    T: IntoItems<Target>,
+    T: Into<Target>,
 {
     fn into_items(self) -> impl Iterator<Item = Target> {
-        self.into_iter().flat_map(|item| item.into_items())
+        self.map(Into::into).into_iter()
     }
 }
 
 impl<'a, T, Target: 'a> IntoItems<Target> for &'a [T]
 where
-    &'a T: IntoItems<Target>,
+    &'a T: Into<Target>,
 {
     fn into_items(self) -> impl Iterator<Item = Target> {
-        self.iter().flat_map(|item| item.into_items())
+        self.iter().map(Into::into)
     }
 }
 
 impl<'a, T, Target: 'a, const N: usize> IntoItems<Target> for &'a [T; N]
 where
-    &'a T: IntoItems<Target>,
+    &'a T: Into<Target>,
 {
     fn into_items(self) -> impl Iterator<Item = Target> {
-        self.iter().flat_map(|item| item.into_items())
+        self.iter().map(Into::into)
     }
 }
 
 macro_rules! impl_collection {
-    (() $collection:ty) => {
+    ($collection:ty) => {
         impl<T, Target> IntoItems<Target> for $collection
         where
-            T: IntoItems<Target>,
+            T: Into<Target>,
         {
             fn into_items(self) -> impl Iterator<Item = Target> {
-                self.into_iter().flat_map(|item| item.into_items())
+                self.into_iter().map(Into::into)
             }
         }
     };
 }
-macros::impl_with_collections!(impl_collection!());
+macros::impl_with_collections!(impl_collection);
 
 macro_rules! impl_tuple {
-    (() [$($name:ident : $idx:tt),+ ]) => {
-        impl<Target, $($name),+> IntoItems<Target> for ($($name,)+)
+    ([$($name:ident : $idx:tt),+ ]) => {
+        impl<T, $($name),+> IntoItems<T> for ($($name,)+)
         where
-            $($name: IntoItems<Target>,)+ // <-- The Recursive Bound
+            $($name: Into<T>,)+
         {
-            fn into_items(self) -> impl Iterator<Item = Target> {
-                core::iter::empty()
-                    $(.chain(self.$idx.into_items()))+
+            fn into_items(self) -> impl Iterator<Item = T> {
+                [$(self.$idx.into()),+].into_iter()
             }
         }
     };
 }
-macros::impl_with_tuples!(impl_tuple!());
 
-#[macro_export]
-macro_rules! impl_into_items {
-    ( [$($gen:tt)*] $t:ty $(, $($rest:tt)*)? ) => {
-        impl<$($gen)*> $crate::IntoItems<$t> for $t {
-            fn into_items(self) -> impl Iterator<Item = $t> {
-                core::iter::once(self)
-            }
-        }
-        $( $crate::impl_into_items!($($rest)*); )?
-    };
-    ( $t:ty $(, $($rest:tt)*)? ) => {
-        impl $crate::IntoItems<$t> for $t {
-            fn into_items(self) -> impl Iterator<Item = $t> {
-                core::iter::once(self)
-            }
-        }
-        $( $crate::impl_into_items!($($rest)*); )?
-    };
-    () => {};
-}
+macros::impl_with_tuples!(impl_tuple);
