@@ -1,13 +1,11 @@
 mod as_items;
 mod into_items;
-mod into_items_flat;
 mod into_items_with;
 mod macros;
 mod single;
 
 pub use as_items::AsItems;
 pub use into_items::IntoItems;
-pub use into_items_flat::IntoItemsFlat;
 pub use into_items_with::IntoItemsWith;
 
 #[cfg(test)]
@@ -49,7 +47,7 @@ mod tests {
 
     #[test]
     fn flatten_into_items() {
-        fn accepts(_: impl IntoItemsFlat<Item>) {}
+        fn accepts(_: impl IntoItems<Item>) {}
 
         // Singles
         accepts("literal");
@@ -122,18 +120,18 @@ mod tests {
 
     #[test]
     fn into_items_with_custom_type() {
-        struct Db(Vec<(u32, String)>);
+        struct Db<'a>(Vec<(u32, &'a str)>);
         struct UserId(u32);
-        struct User(String);
+        struct User<'a>(&'a str);
 
-        impl IntoItemsWith<User, Db> for UserId {
-            fn into_items_with(self, ctx: &Db) -> impl Iterator<Item = User> {
-                let name = ctx.0.iter().find(|(id, _)| *id == self.0).unwrap().1.clone();
+        impl<'a> IntoItemsWith<User<'a>, Db<'a>> for UserId {
+            fn into_items_with(self, ctx: &Db<'a>) -> impl Iterator<Item = User<'a>> {
+                let name = ctx.0.iter().find(|(id, _)| *id == self.0).unwrap().1;
                 std::iter::once(User(name))
             }
         }
 
-        let db = Db(vec![(1, "Alice".into()), (2, "Bob".into()), (3, "Eve".into())]);
+        let db = Db(vec![(1, "Alice"), (2, "Bob"), (3, "Eve")]);
         let names: Vec<_> = (UserId(1), vec![UserId(3), UserId(2)])
             .into_items_with(&db)
             .map(|u| u.0)
