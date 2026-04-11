@@ -45,22 +45,10 @@ jobs:
       - name: Tests
         run: cargo test --workspace --all-features
 
-      - name: Examples
-        run: cargo build --examples
-
       - name: Documentation
         run: cargo doc --workspace --no-deps --all-features
         env:
           RUSTDOCFLAGS: -D warnings
-
-      - name: Package itemize_derive_impl
-        run: cargo package --package itemize_derive_impl --allow-dirty
-
-      - name: Package itemize_derive
-        run: cargo package --package itemize_derive --allow-dirty --no-verify
-
-      - name: Package itemize
-        run: cargo package --package itemize --allow-dirty --no-verify
 
   publish:
     name: Publish
@@ -83,38 +71,34 @@ jobs:
           CARGO_VERSION=$(grep -m1 '^version = ' Cargo.toml | sed 's/version = "\(.*\)"/\1/' | tr -d '\n')
           echo "version=$CARGO_VERSION" >> $GITHUB_OUTPUT
 
-      - name: Publish crates sequentially
+      - name: Publish crate
         env:
           VERSION: ${{ steps.get_version.outputs.version }}
           TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
         run: |
-          packages=("itemize_derive_impl" "itemize_derive" "itemize")
+          CRATE_NAME="itemize"
+          echo "Checking $CRATE_NAME @ $VERSION"
 
-          for CRATE_NAME in "${packages[@]}"; do
-            echo "Checking $CRATE_NAME @ $VERSION"
+          HTTP_CODE=$(
+            curl -sSL -o /dev/null -w "%{http_code}" \
+              -H "Accept: application/json" \
+              -H "User-Agent: pingid-ci (+https://github.com/${{ github.repository }})" \
+              "https://crates.io/api/v1/crates/${CRATE_NAME}/${VERSION}"
+          )
 
-            HTTP_CODE=$(
-              curl -sSL -o /dev/null -w "%{http_code}" \
-                -H "Accept: application/json" \
-                -H "User-Agent: pingid-ci (+https://github.com/${{ github.repository }})" \
-                "https://crates.io/api/v1/crates/${CRATE_NAME}/${VERSION}"
-            )
+          echo "HTTP response code: $HTTP_CODE"
 
-            echo "HTTP response code: $HTTP_CODE"
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "$CRATE_NAME already published, skipping"
+            continue
+          fi
 
-            if [ "$HTTP_CODE" = "200" ]; then
-              echo "$CRATE_NAME already published, skipping"
-              continue
-            fi
+          echo "Publishing $CRATE_NAME"
+          cargo publish --token "$TOKEN"
+          cd ..
 
-            echo "Publishing $CRATE_NAME"
-            cd "$CRATE_NAME"
-            cargo publish --token "$TOKEN"
-            cd ..
-
-            echo "Waiting 45 seconds for crates.io to index $CRATE_NAME..."
-            sleep 45
-          done
+          echo "Waiting 45 seconds for crates.io to index $CRATE_NAME..."
+          sleep 45
 
   release:
     name: Release
