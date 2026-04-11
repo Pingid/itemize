@@ -1,5 +1,6 @@
 mod as_items;
 mod into_items;
+mod into_items_into;
 mod into_items_with;
 mod item_count;
 mod macros;
@@ -7,6 +8,7 @@ mod single;
 
 pub use as_items::AsItems;
 pub use into_items::IntoItems;
+pub use into_items_into::IntoItemsInto;
 pub use into_items_with::IntoItemsWith;
 pub use item_count::ItemCount;
 
@@ -29,6 +31,43 @@ mod tests {
         // Singles
         accepts("literal");
         accepts(String::from("owned"));
+
+        // Flat collections
+        accepts(vec!["a", "b"]);
+        accepts(["a", "b"]);
+        accepts(Some("a"));
+
+        // Nested collections
+        accepts(vec![vec!["a"], vec!["b", "c"]]);
+        accepts(("a", vec!["b", "c"], ["d", "e"]));
+        accepts(Some(vec!["a", "b"]));
+    }
+
+    #[test]
+    fn into_items_into() {
+        struct IntoItem(String);
+
+        impl From<IntoItem> for Item {
+            fn from(value: IntoItem) -> Self {
+                Item(value.0)
+            }
+        }
+
+        impl IntoItemsInto<Item> for IntoItem {
+            fn into_items_into(self) -> impl ExactSizeIterator<Item = Item> {
+                std::iter::once(self.into())
+            }
+        }
+
+        fn accepts(_: impl IntoItemsInto<Item>) {}
+
+        // Into
+        accepts((IntoItem("owned".into()),));
+        accepts(IntoItem("owned".into()));
+
+        // Singles
+        accepts("literal");
+        accepts(String::from("owned"));
         accepts(42i32);
 
         // Collections
@@ -45,25 +84,6 @@ mod tests {
 
         // Conditional
         accepts(if true { Some("a") } else { None });
-    }
-
-    #[test]
-    fn flatten_into_items() {
-        fn accepts(_: impl IntoItems<Item>) {}
-
-        // Singles
-        accepts("literal");
-        accepts(String::from("owned"));
-
-        // Flat collections
-        accepts(vec!["a", "b"]);
-        accepts(["a", "b"]);
-        accepts(Some("a"));
-
-        // Nested collections
-        accepts(vec![vec!["a"], vec!["b", "c"]]);
-        accepts(("a", vec!["b", "c"], ["d", "e"]));
-        accepts(Some(vec!["a", "b"]));
     }
 
     #[test]
