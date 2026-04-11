@@ -1,8 +1,6 @@
 # itemize
 
-`itemize` provides a suite of traits that allow you to treat a vast range of types—from single values to deeply nested, heterogeneous collections—uniformly as iterators.
-
-It is designed to help you build ergonomic function APIs, particularly when constructing tree-like data structures, documents, or ASTs where users frequently mix single items, optional items, and lists of items.
+Traits for flattening heterogeneous, nested inputs into a single iterator. Build expressive APIs by accepting single values, options, collections, and arbitrary combinations through one function signature.
 
 Supports `#[no_std]` (requires `alloc`).
 
@@ -14,8 +12,6 @@ Supports `#[no_std]` (requires `alloc`).
 ---
 
 ## Quick Start
-
-By using [`ToItems`], your function can accept almost anything seamlessly.
 
 ```rust
 use itemize::ToItems;
@@ -46,8 +42,6 @@ process_items((
 
 ## Core Traits
 
-`itemize` splits its functionality into specific traits depending on your borrowing, mapping, and counting needs:
-
 ### [`ToItems<T>`]
 
 Consumes the input to yield items of type `T`.
@@ -68,7 +62,7 @@ pub enum Doc {
     Block(Vec<Doc>),
 }
 
-// Blanket impl works for this demo but likely would conflict real world
+// Convert all Display types to Text(String)
 impl<T: ToString> From<T> for Doc {
     fn from(value: T) -> Self {
         Doc::Text(value.to_string())
@@ -156,7 +150,6 @@ impl<'a> ToItemsWith<Ast<'a>, &'a Arena> for i32 {
     }
 }
 
-// Consumer API
 fn resolve<'a>(ctx: &'a Arena, items: impl ToItemsWith<Ast<'a>, &'a Arena>) -> Vec<Ast<'a>> {
     items.to_items_with(&ctx).collect()
 }

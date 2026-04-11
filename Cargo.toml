@@ -1,11 +1,11 @@
 [package]
 name = "itemize"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Pingid/itemize"
 authors = ["Dan Beaven"]
-description = "Flexible input handling for APIs accepting single values, tuples, or collections"
-keywords = ["iterator", "collections", "api", "derive"]
+description = "Traits for flattening heterogeneous, nested inputs into a single iterator"
+keywords = ["iterator", "collections", "api"]
 categories = ["rust-patterns"]
 readme = "README.md"
