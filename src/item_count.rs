@@ -58,3 +58,20 @@ macro_rules! impl_tuple {
     };
 }
 macros::impl_with_tuples!(impl_tuple!());
+
+#[macro_export]
+macro_rules! impl_item_count {
+    ( [$($gen:tt)*] $t:ty $(, $($rest:tt)*)? ) => {
+        impl<$($gen)*> $crate::ItemCount for $t {
+            fn item_count(&self) -> usize { 1 }
+        }
+        $( $crate::impl_item_count!($($rest)*); )?
+    };
+    ( $t:ty $(, $($rest:tt)*)? ) => {
+        impl $crate::ItemCount for $t {
+            fn item_count(&self) -> usize { 1 }
+        }
+        $( $crate::impl_item_count!($($rest)*); )?
+    };
+    () => {};
+}

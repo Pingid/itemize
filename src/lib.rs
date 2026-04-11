@@ -186,14 +186,7 @@ mod tests {
     fn as_items_custom_type() {
         struct Field<'a>(&'a str);
 
-        impl<'b> AsItems<Field<'b>> for Field<'b> {
-            fn as_items<'a>(&'a self) -> impl Iterator<Item = &'a Field<'b>>
-            where
-                Field<'b>: 'a,
-            {
-                std::iter::once(self)
-            }
-        }
+        impl_as_items!(['b] Field<'b>);
 
         fn accepts<'a>(_: &impl AsItems<Field<'a>>) {}
 

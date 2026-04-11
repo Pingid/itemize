@@ -86,3 +86,24 @@ macro_rules! impl_tuple {
     };
 }
 macros::impl_with_tuples!(impl_tuple!());
+
+#[macro_export]
+macro_rules! impl_into_items {
+    ( [$($gen:tt)*] $t:ty $(, $($rest:tt)*)? ) => {
+        impl<$($gen)*> $crate::IntoItems<$t> for $t {
+            fn into_items(self) -> impl Iterator<Item = $t> {
+                std::iter::once(self)
+            }
+        }
+        $( $crate::impl_into_items!($($rest)*); )?
+    };
+    ( $t:ty $(, $($rest:tt)*)? ) => {
+        impl $crate::IntoItems<$t> for $t {
+            fn into_items(self) -> impl Iterator<Item = $t> {
+                std::iter::once(self)
+            }
+        }
+        $( $crate::impl_into_items!($($rest)*); )?
+    };
+    () => {};
+}
