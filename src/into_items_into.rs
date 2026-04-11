@@ -22,6 +22,15 @@ where
     }
 }
 
+impl<T, E, Target> IntoItemsInto<Target> for Result<T, E>
+where
+    T: Into<Target>,
+{
+    fn into_items_into(self) -> impl ExactSizeIterator<Item = Target> {
+        self.map(Into::into).into_iter()
+    }
+}
+
 impl<T, Target, const N: usize> IntoItemsInto<Target> for [T; N]
 where
     T: Into<Target>,

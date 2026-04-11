@@ -16,6 +16,15 @@ impl<T: ItemCount> ItemCount for Option<T> {
     }
 }
 
+impl<T, E> ItemCount for Result<T, E>
+where
+    T: ItemCount,
+{
+    fn item_count(&self) -> usize {
+        self.as_ref().map_or(0, ItemCount::item_count)
+    }
+}
+
 impl<T: ItemCount, const N: usize> ItemCount for [T; N] {
     fn item_count(&self) -> usize {
         self.iter().map(ItemCount::item_count).sum()

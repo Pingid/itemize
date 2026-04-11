@@ -6,8 +6,8 @@ pub trait SingleItem: private::Sealed {}
 
 macro_rules! impl_single_item {
     ($($t:ty),+ $(,)?) => {$(
-        impl private::Sealed for $t {}
-        impl SingleItem for $t {}
+        impl $crate::single::private::Sealed for $t {}
+        impl $crate::single::SingleItem for $t {}
     )+};
 }
 

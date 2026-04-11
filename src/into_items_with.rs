@@ -13,6 +13,15 @@ where
     }
 }
 
+impl<T, E, Target, Ctx> IntoItemsWith<Target, Ctx> for Result<T, E>
+where
+    T: IntoItemsWith<Target, Ctx>,
+{
+    fn into_items_with(self, ctx: &Ctx) -> impl Iterator<Item = Target> {
+        self.into_iter().flat_map(|item| item.into_items_with(ctx))
+    }
+}
+
 impl<T, Target, Ctx, const N: usize> IntoItemsWith<Target, Ctx> for [T; N]
 where
     T: IntoItemsWith<Target, Ctx>,

@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn as_items() {
-        fn accepts<'a>(_: &'a impl AsItems<'a, str>) {}
+        fn accepts(_: &impl AsItems<str>) {}
 
         // Singles
         accepts(&"literal");
@@ -186,13 +186,16 @@ mod tests {
     fn as_items_custom_type() {
         struct Field<'a>(&'a str);
 
-        impl<'a, 'b: 'a> AsItems<'a, Field<'b>> for Field<'b> {
-            fn as_items(&'a self) -> impl Iterator<Item = &'a Field<'b>> {
+        impl<'b> AsItems<Field<'b>> for Field<'b> {
+            fn as_items<'a>(&'a self) -> impl Iterator<Item = &'a Field<'b>>
+            where
+                Field<'b>: 'a,
+            {
                 std::iter::once(self)
             }
         }
 
-        fn accepts<'a>(_: &'a impl AsItems<'a, Field<'a>>) {}
+        fn accepts<'a>(_: &impl AsItems<Field<'a>>) {}
 
         let data = (vec![Field("name"), Field("age")], Some(Field("email")));
         accepts(&data);
