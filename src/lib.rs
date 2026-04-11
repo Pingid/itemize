@@ -1,12 +1,14 @@
 mod as_items;
 mod into_items;
 mod into_items_with;
+mod item_count;
 mod macros;
 mod single;
 
 pub use as_items::AsItems;
 pub use into_items::IntoItems;
 pub use into_items_with::IntoItemsWith;
+pub use item_count::ItemCount;
 
 #[cfg(test)]
 mod tests {
@@ -137,6 +139,27 @@ mod tests {
             .map(|u| u.0)
             .collect();
         assert_eq!(names, ["Alice", "Eve", "Bob"]);
+    }
+
+    #[test]
+    fn item_count() {
+        // Singles
+        assert_eq!("a".item_count(), 1);
+        assert_eq!(42i32.item_count(), 1);
+
+        // Collections
+        assert_eq!(vec!["a", "b", "c"].item_count(), 3);
+        assert_eq!(["a", "b"].item_count(), 2);
+        assert_eq!(Some("a").item_count(), 1);
+        assert_eq!(None::<&str>.item_count(), 0);
+
+        // Nested
+        assert_eq!(vec![vec!["a"], vec!["b", "c"]].item_count(), 3);
+        assert_eq!(("a", vec!["b", "c"], Some("d")).item_count(), 4);
+        assert_eq!((vec!["a", "b"], None::<&str>, ["c"]).item_count(), 3);
+
+        // Slice
+        assert_eq!(["a", "b", "c"][..].item_count(), 3);
     }
 
     #[test]
